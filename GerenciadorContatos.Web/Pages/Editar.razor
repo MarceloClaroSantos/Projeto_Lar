@@ -1,0 +1,148 @@
+@page "/editar/{id:int}"
+@using GerenciadorContatos.Web.Models
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>Editar Contato</PageTitle>
+
+<h3>Editar Contato</h3>
+
+@if (pessoa == null)
+{
+    <p><em>Carregando dados...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8">
+            <EditForm Model="@pessoa" OnValidSubmit="HandleValidSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Nome Completo</label>
+                    <InputText class="form-control" @bind-Value="pessoa.Nome" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">CPF</label>
+                    <InputText class="form-control" @bind-Value="pessoa.Cpf" />
+                    <ValidationMessage For="@(() => pessoa.Cpf)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Data de Nascimento</label>
+                    <InputDate class="form-control" @bind-Value="pessoa.DataNascimento" />
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <InputCheckbox id="statusSwitchEdit" class="form-check-input" @bind-Value="pessoa.Ativo" />
+                    <label class="form-check-label" for="statusSwitchEdit">Cadastro Ativo</label>
+                </div>
+
+                <hr />
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5>Telefones</h5>
+                    <button type="button" class="btn btn-secondary btn-sm" @onclick="AdicionarTelefone">
+                        + Adicionar Telefone
+                    </button>
+                </div>
+
+                @foreach (var telefone in pessoa.Telefones)
+                {
+                    <div class="row mb-2">
+                        <div class="col-4">
+                            <InputSelect class="form-select" @bind-Value="telefone.Tipo">
+                                <option value="Celular">Celular</option>
+                                <option value="Residencial">Residencial</option>
+                                <option value="Comercial">Comercial</option>
+                            </InputSelect>
+                        </div>
+                        <div class="col-5">
+                            <InputText class="form-control" 
+                                    @bind-Value="telefone.Numero" 
+                                    placeholder="(XX) XXXXX-XXXX" />
+                                    
+                            <ValidationMessage For="@(() => telefone.Numero)" />
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-danger w-100" @onclick="() => RemoverTelefone(telefone)">
+                                Remover
+                            </button>
+                        </div>
+                    </div>
+                }
+
+                <hr />
+
+                <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                <a href="/" class="btn btn-link">Cancelar</a>
+
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Pessoa? pessoa;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Busca os dados da pessoa pelo ID para preencher o formulário
+            pessoa = await Http.GetFromJsonAsync<Pessoa>($"api/Pessoas/{Id}");
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Erro ao buscar contato.");
+        }
+    }
+
+    private void AdicionarTelefone()
+    {
+        pessoa?.Telefones.Add(new Telefone { Tipo = "Celular", PessoaId = Id });
+    }
+
+    private void RemoverTelefone(Telefone telefone)
+    {
+        pessoa?.Telefones.Remove(telefone);
+    }
+
+    // Formata o telefone visualmente quando o campo perde o foco
+    private void FormatarAoSair(Telefone telefone, string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor)) return;
+
+        // Limpa e aplica a lógica de formatação do Model
+        telefone.Numero = valor; // Salva o valor bruto/digitado
+        
+        // O truque: Forçamos o Blazor a reler a propriedade 'NumeroFormatado'
+        // Mas como estamos editando o campo 'Numero', vamos apenas garantir 
+        // que ele salve limpo ou formatado.
+        
+        // Aqui, para simplificar: vamos salvar o valor digitado. 
+        // A formatação visual acontece na Listagem (Home).
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (pessoa == null) return;
+
+        // Envia PUT para atualizar
+        var response = await Http.PutAsJsonAsync($"api/Pessoas/{Id}", pessoa);
+
+        if (response.IsSuccessStatusCode)
+        {
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            Console.WriteLine("Erro ao atualizar.");
+        }
+    }
+}

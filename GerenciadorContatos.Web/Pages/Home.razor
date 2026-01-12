@@ -1,0 +1,112 @@
+﻿@page "/"
+@using GerenciadorContatos.Web.Models
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Contatos</PageTitle>
+
+<div class="mb-3">
+    <a href="cadastro" class="btn btn-success">Novo Contato</a>
+</div>
+
+<p>Lista de pessoas cadastradas no sistema</p>
+
+@if (pessoas == null)
+{
+    <p><em>Carregando...</em></p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>CPF</th>
+                <th>Status</th>
+                <th>Telefones</th>
+                <th>Ações</th> </tr>
+        </thead>
+        <tbody>
+            @foreach (var pessoa in pessoas)
+            {
+                <tr class="align-middle">
+                    <td>@pessoa.Nome</td>
+                    
+                    <td class="text-nowrap">@pessoa.CpfFormatado</td>
+                    
+                    <td>
+                        @if (pessoa.Ativo)
+                        {
+                            <span class="badge bg-success">Ativo</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">Inativo</span>
+                        }
+                    </td>
+                    <td>
+                        @foreach (var tel in pessoa.Telefones.Take(3))
+                        {
+                            <span class="badge bg-secondary d-block mb-1 text-start">
+                                @tel.NumeroFormatado (@tel.Tipo)
+                            </span>
+                        }
+
+                        @if (pessoa.Telefones.Count > 3)
+                        {
+                            <span class="badge bg-light text-dark border">
+                                + @(pessoa.Telefones.Count - 3) outros...
+                            </span>
+                        }
+                    </td>                    
+                    <td class="text-nowrap">
+                        <a href="editar/@pessoa.Id" class="btn btn-sm btn-primary me-2">
+                            <i class="oi oi-pencil"></i> Editar
+                        </a>
+                        
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeletarPessoa(pessoa)">
+                            <i class="oi oi-trash"></i> Excluir
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Pessoa>? pessoas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try 
+        {
+            pessoas = await Http.GetFromJsonAsync<List<Pessoa>>("api/Pessoas");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erro ao carregar: {ex.Message}");
+        }
+    }
+
+    private async Task DeletarPessoa(Pessoa pessoa)
+    {
+        // O IJSRuntime permite chamar o "confirm" nativo do navegador
+        bool confirmado = await JSRuntime.InvokeAsync<bool>("confirm", $"Tem certeza que deseja excluir {pessoa.Nome}?");
+        
+        if (confirmado)
+        {
+            var response = await Http.DeleteAsync($"api/Pessoas/{pessoa.Id}");
+            
+            if (response.IsSuccessStatusCode)
+            {
+                // Remove da lista visualmente para não precisar recarregar a página
+                pessoas?.Remove(pessoa);
+            }
+            else 
+            {
+                Console.WriteLine("Erro ao excluir");
+            }
+        }
+    }
+}

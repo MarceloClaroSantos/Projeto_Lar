@@ -5,11 +5,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 // --- 1. CONFIGURAÇÃO DOS SERVIÇOS ---
 
-// Configura o Banco de Dados
+// Configura o Banco de Dados (SQLite)
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Configura o CORS (Permite que qualquer origem acesse)
+// Configura o CORS (Permite que qualquer origem acesse - Vital para o Blazor funcionar)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
@@ -27,7 +27,25 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// --- 2. CONFIGURAÇÃO DO PIPELINE (A ORDEM AQUI É CRUCIAL) ---
+// --- 2. CRIAÇÃO AUTOMÁTICA DO BANCO DE DADOS ---
+// Este bloco garante que o arquivo .db e as tabelas existam antes da API começar a responder.
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<AppDbContext>();
+        // Cria a base de dados e tabelas se não existirem
+        context.Database.EnsureCreated();
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "Ocorreu um erro ao criar o banco de dados.");
+    }
+}
+
+// --- 3. CONFIGURAÇÃO DO PIPELINE (MIDDLEWARE) ---
 
 if (app.Environment.IsDevelopment())
 {
@@ -35,10 +53,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Comentamos o HTTPS para não dar conflito com sua porta HTTP 5217
+// Desativamos o HTTPS Redirection para evitar conflitos de porta no teste local
 // app.UseHttpsRedirection();
 
-// IMPORTANTE: O UseCors deve vir ANTES de Authorization e MapControllers
+// IMPORTANTE: O UseCors deve vir OBRIGATORIAMENTE antes de Authorization e MapControllers
 app.UseCors("AllowAll");
 
 app.UseAuthorization();
